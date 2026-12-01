@@ -1435,3 +1435,14 @@ void getStockfish().warmup(initialSearchTimeMs <= 800).catch(() => {});
   }
   setAutoPlay(true);
 })();
+
+// Renk örneği: seçilen taş rengine göre kutucuğun rengini değiştirir
+(() => {
+  const field = document.querySelector('#own-field');
+  const select = document.querySelector('#own-color');
+  if (!field || !select) return;
+  const sync = () => { field.dataset.color = select.value || ''; };
+  select.addEventListener('change', sync);
+  setInterval(sync, 300);
+  sync();
+})();
