@@ -17,13 +17,86 @@ function squareCenter(square, boardRect, flipped) {
 
 // Hamleyi sayfanın içinden (MAIN dünyası) sentetik fare olaylarıyla uygular.
 // chrome.debugger kullanılmadığı için Chrome'un "hata ayıklama" uyarısı çıkmaz.
+// Lichess'in chessground'u sentetik (isTrusted=false) olayları yutuyor; bu yüzden
+// orada hamleyi debugger üzerinden gerçek input olarak gönderiyoruz.
+async function dispatchDebuggerChessMove(tabId, move, flipped, mode = 'drag') {
+  if (!Number.isInteger(tabId) || !move?.from || !move?.to) {
+    throw new Error('Hamle bilgisi geçersiz.');
+  }
+  const tab = await chrome.tabs.get(tabId);
+  const host = new URL(tab.url || '').hostname;
+  if (!/(?:^|\.)lichess\.org$/i.test(host)) {
+    throw new Error('Hedef sekme lichess.org değil.');
+  }
+  const target = { tabId };
+  await chrome.debugger.attach(target, '1.3');
+  try {
+    const currentLayout = await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
+      expression: `(() => {
+          const candidates = [...document.querySelectorAll('cg-board')]
+            .map(board => board.getBoundingClientRect())
+            .filter(rect => rect.width > 120 && rect.height > 120 &&
+              Math.abs(rect.width - rect.height) <= Math.max(rect.width, rect.height) * 0.2 &&
+              rect.right > 0 && rect.bottom > 0 &&
+              rect.left < innerWidth && rect.top < innerHeight)
+            .sort((a, b) => b.width * b.height - a.width * a.height);
+          const rect = candidates[0];
+          return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+        })()`,
+      returnByValue: true
+    });
+    const rect = currentLayout?.result?.value;
+    if (!rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) {
+      throw new Error('Satranç tahtasının güncel boyutlarını okuyamadım.');
+    }
+    const from = squareCenter(move.from, rect, flipped);
+    const to = squareCenter(move.to, rect, flipped);
+    const mouse = params => chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', params);
+    if (mode === 'click') {
+      const clickSquare = async point => {
+        await mouse({ type: 'mouseMoved', x: point.x, y: point.y, button: 'none', buttons: 0 });
+        await wait(25);
+        await mouse({ type: 'mousePressed', x: point.x, y: point.y, button: 'left', buttons: 1, clickCount: 1 });
+        await wait(35);
+        await mouse({ type: 'mouseReleased', x: point.x, y: point.y, button: 'left', buttons: 0, clickCount: 1 });
+        await wait(55);
+      };
+      await clickSquare(from);
+      await clickSquare(to);
+      return { ok: true };
+    }
+    if (mode !== 'drag') throw new Error('Bilinmeyen hamle giriş yöntemi.');
+    await mouse({ type: 'mouseMoved', x: from.x, y: from.y, button: 'none', buttons: 0 });
+    await mouse({ type: 'mousePressed', x: from.x, y: from.y, button: 'left', buttons: 1, clickCount: 1 });
+    await wait(35);
+    for (let step = 1; step <= 8; step++) {
+      const progress = step / 8;
+      await mouse({
+        type: 'mouseMoved',
+        x: from.x + (to.x - from.x) * progress,
+        y: from.y + (to.y - from.y) * progress,
+        button: 'left', buttons: 1
+      });
+      await wait(25);
+    }
+    await wait(35);
+    await mouse({ type: 'mouseReleased', x: to.x, y: to.y, button: 'left', buttons: 0, clickCount: 1 });
+  } finally {
+    await chrome.debugger.detach(target);
+  }
+  return { ok: true };
+}
+
 async function dispatchTrustedChessMove(tabId, move, boardRect, flipped, mode = 'drag') {
   if (!Number.isInteger(tabId) || !move?.from || !move?.to) {
     throw new Error('Hamle bilgisi geçersiz.');
   }
   const tab = await chrome.tabs.get(tabId);
   const host = new URL(tab.url || '').hostname;
-  if (!/^(?:[^.]+\.)?(?:chess\.com|lichess\.org|worldchess\.com)$/i.test(host)) {
+  if (/lichess\.org$/i.test(host)) {
+    return dispatchDebuggerChessMove(tabId, move, flipped, mode);
+  }
+  if (!/^(?:[^.]+\.)?(?:chess\.com|worldchess\.com)$/i.test(host)) {
     throw new Error('Hedef sekme desteklenen bir satranç sitesi değil.');
   }
   const boardSelector = host.endsWith('worldchess.com')
@@ -36,13 +109,20 @@ async function dispatchTrustedChessMove(tabId, move, boardRect, flipped, mode = 
     args: [boardSelector, move.from, move.to, !!flipped, mode],
     func: async (selector, from, to, flipped, mode) => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
-      const board = [...document.querySelectorAll(selector)]
-        .map(b => b.getBoundingClientRect())
-        .filter(r => r.width > 120 && r.height > 120 &&
-          Math.abs(r.width - r.height) <= Math.max(r.width, r.height) * 0.2 &&
-          r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight)
-        .sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      if (!board) return { error: 'Satranç tahtası bulunamadı.' };
+      const boardEl = [...document.querySelectorAll(selector)]
+        .map(b => ({ el: b, rect: b.getBoundingClientRect() }))
+        .filter(x => x.rect.width > 120 && x.rect.height > 120 &&
+          Math.abs(x.rect.width - x.rect.height) <= Math.max(x.rect.width, x.rect.height) * 0.2 &&
+          x.rect.right > 0 && x.rect.bottom > 0 && x.rect.left < innerWidth && x.rect.top < innerHeight)
+        .sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0]?.el;
+      if (!boardEl) return { error: 'Satranç tahtası bulunamadı.' };
+      const board = boardEl.getBoundingClientRect();
+      // Lichess/WorldChess tahtaları shadow DOM içinde; vuruşu orada yap ki
+      // sentetik olaylar chessground'un kendi dinleyicilerine ulaşsın.
+      const hitRoot = boardEl.shadowRoot || document;
+      const hitTest = (x, y) =>
+        (hitRoot.elementFromPoint ? hitRoot.elementFromPoint(x, y) : null) ||
+        document.elementFromPoint(x, y) || document.body;
 
       const center = sq => {
         let f = sq.charCodeAt(0) - 97;
@@ -51,7 +131,7 @@ async function dispatchTrustedChessMove(tabId, move, boardRect, flipped, mode = 
         return { x: board.left + (f + 0.5) * board.width / 8, y: board.top + (r + 0.5) * board.height / 8 };
       };
       const fire = (type, p, buttons) => {
-        const el = document.elementFromPoint(p.x, p.y) || document.body;
+        const el = hitTest(p.x, p.y);
         const common = { bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, button: 0, buttons, view: window };
         el.dispatchEvent(new PointerEvent(type, { ...common, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
         el.dispatchEvent(new MouseEvent(type.replace('pointer', 'mouse'), common));
