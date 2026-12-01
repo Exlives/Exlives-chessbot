@@ -290,3 +290,7 @@ body.micro-mode .win-status { display: none; }
 .pin-toggle.is-pinned { color: #a5b4fc; border-color: rgba(99,102,241,.55); background: rgba(99,102,241,.18); }
 .pin-toggle.is-pinned svg { fill: currentColor; fill-opacity: .25; }
 body.micro-mode .pin-toggle { height: 32px; }
+
+/* Logo kutusu: logo kendi koyu zemini ile görünsün, üstüne ek renk bindirilmesin */
+.mark { background: transparent !important; border-radius: 10px; overflow: hidden; }
+.mark img { border-radius: 10px; }
