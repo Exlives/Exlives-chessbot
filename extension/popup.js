@@ -197,9 +197,11 @@ window.addEventListener('beforeunload', () => {
 // Chrome extensions cannot set the OS-level always-on-top flag for a window.
 // Keep the compact helper above other Chrome windows by raising it whenever
 // focus moves to another Chrome window. External applications are unaffected.
+// Sabitle: açıkken pencere öne alınır; kapalıyken Chrome'da arka plana düşebilir. Varsayılan açık.
+let pinned = localStorage.getItem('exlivesPinned') !== '0';
 let restoringMiniFocus = false;
 chrome.windows.onFocusChanged.addListener(async focusedWindowId => {
-  if (!miniMode || restoringMiniFocus || focusedWindowId === chrome.windows.WINDOW_ID_NONE) return;
+  if (!pinned || restoringMiniFocus || focusedWindowId === chrome.windows.WINDOW_ID_NONE) return;
   const ownWindow = await chrome.windows.getCurrent();
   if (ownWindow.id == null || ownWindow.state === 'minimized' || focusedWindowId === ownWindow.id) return;
   restoringMiniFocus = true;
@@ -866,6 +868,7 @@ async function analyzeBoard(board, turn, game, historyIsCurrent) {
     search = await engine.search(game.fen(), searchDepth, info => {
       if (generation !== analysisGeneration) return;
       const score = scoreText(info);
+      setMicroWin(winPercent(info));
       const progressLabel = `${lowTime ? ' · Süre az, hızlı mod' : ` Derinlik ${info.depth}`}${avoidingRepetition ? ' · Tekrar beraberliği önleniyor' : ''}`;
       result.innerHTML = `<span class="thinking-line"><span class="spinner"></span>Analiz ediliyor…${progressLabel}</span><span>${score}</span>`;
     }, searchTimeMs, () => generation === analysisGeneration, useLiteEngine, searchMoves);
@@ -895,6 +898,7 @@ async function analyzeBoard(board, turn, game, historyIsCurrent) {
   const moveText = `${move.from} → ${move.to}${move.promotion ? `=${move.promotion.toUpperCase()}` : ''}`;
   const opponentLine = lastOpponentMove ? `<span class="opponent-move">Rakibin hamlesi: ${lastOpponentMove}</span>` : '';
   const explanation = explainMove(game, move, search.info);
+  setMicroWin(winPercent(search.info));
   const repetitionNote = avoidingRepetition
     ? '<span class="explanation">Üç tekrar beraberliğine götüren hamlelerden kaçınıldı.</span>'
     : '';
@@ -1446,3 +1450,106 @@ void getStockfish().warmup(initialSearchTimeMs <= 800).catch(() => {});
   setInterval(sync, 300);
   sync();
 })();
+
+// Açılır listeyi uygulama temasına göre çizer (yerel mavi liste yerine).
+// Gerçek <select> gizli kalır; değer ve change olayı böylece eski kodda aynen çalışır.
+function enhanceSelects(root) {
+  root.querySelectorAll('select').forEach(select => {
+    if (select.dataset.dd) return;
+    select.dataset.dd = '1';
+    const cs = getComputedStyle(select);
+    const wrap = document.createElement('div');
+    wrap.className = 'tv-dd';
+    const longest = Math.max(...[...select.options].map(o => o.textContent.trim().length), 0);
+    wrap.style.width = Math.max(parseFloat(cs.width) || 0, longest * 7.5 + 40) + 'px';
+    wrap.style.marginLeft = cs.marginLeft;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tv-dd-btn';
+    const list = document.createElement('div');
+    list.className = 'tv-dd-list';
+    list.hidden = true;
+    select.style.display = 'none';
+    select.parentNode.insertBefore(wrap, select.nextSibling);
+    wrap.append(btn, list);
+
+    let lastKey = '';
+    const close = () => { list.hidden = true; };
+    const sync = () => {
+      const key = [...select.options].map(o => o.value + '\u0001' + o.textContent).join('\u0002');
+      if (key !== lastKey) {
+        lastKey = key;
+        list.replaceChildren(...[...select.options].map(o => {
+          const item = document.createElement('div');
+          item.className = 'tv-dd-item';
+          item.textContent = o.textContent;
+          item.dataset.value = o.value;
+          item.addEventListener('click', e => {
+            e.stopPropagation();
+            select.value = o.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            close();
+            sync();
+          });
+          return item;
+        }));
+      }
+      const current = select.options[select.selectedIndex];
+      btn.textContent = current ? current.textContent : '';
+      btn.disabled = select.disabled;
+      [...list.children].forEach(el => el.classList.toggle('is-sel', el.dataset.value === select.value));
+    };
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!list.hidden) return close();
+      const r = btn.getBoundingClientRect();
+      list.style.left = r.left + 'px';
+      list.style.width = r.width + 'px';
+      list.style.top = (r.bottom + 4) + 'px';
+      list.hidden = false;
+    });
+    document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); }, true);
+    window.addEventListener('scroll', close, true);
+    sync();
+    setInterval(sync, 300);
+  });
+}
+
+enhanceSelects(document);
+
+// Kazanma olasılığı: Stockfish skorundan (hamle yapacak tarafa göre), Lichess'in logistik formülüyle.
+function winPercent(info) {
+  if (!info) return null;
+  if (info.mate !== null && info.mate !== undefined) return info.mate > 0 ? 100 : 0;
+  if (info.cp === null || info.cp === undefined) return null;
+  return Math.round(100 / (1 + Math.exp(-0.00368208 * info.cp)));
+}
+function winBarHtml(pct) {
+  if (pct == null) return '';
+  return `<div class="win-row"><span>Kazanma olasılığı</span><b>%${pct}</b></div><div class="win-bar"><i style="width:${pct}%"></i></div>`;
+}
+function setMicroWin(pct) {
+  const pctEl = document.querySelector('#win-pct');
+  const fill = document.querySelector('#win-fill');
+  const chip = document.querySelector('#micro-win');
+  if (pctEl) pctEl.textContent = pct == null ? '—' : `%${pct}`;
+  if (fill) fill.style.width = (pct == null ? 0 : pct) + '%';
+  if (chip) {
+    chip.hidden = pct == null;
+    chip.textContent = pct == null ? '' : `%${pct}`;
+  }
+}
+
+// Sabitle düğmesi: sol üst köşedeki çentik
+const pinButton = document.querySelector('#pin-toggle');
+function renderPin() {
+  pinButton.classList.toggle('is-pinned', pinned);
+  pinButton.setAttribute('aria-pressed', String(pinned));
+  pinButton.title = pinned ? 'Sabit: açık (tıkla, serbest bırak)' : 'Sabit değil (tıkla, sabitle)';
+}
+pinButton.addEventListener('click', () => {
+  pinned = !pinned;
+  localStorage.setItem('exlivesPinned', pinned ? '1' : '0');
+  renderPin();
+});
+renderPin();

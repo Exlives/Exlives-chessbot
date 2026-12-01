@@ -241,3 +241,52 @@ button#analyze:disabled {
 /* Tarayıcının yerel açılır listesini koyu temaya çevir (Windows'ta mavi vurgu sistem renginden gelir) */
 :root, body, select { color-scheme: dark; }
 select option { background-color: #1e293b; color: #e2e8f0; }
+
+.tv-dd { position: relative; flex-shrink: 0; max-width: 100%; }
+.tv-dd-btn { width: 100%; height: 32px; padding: 0 26px 0 10px; border: 1px solid rgba(99,102,241,.3); border-radius: 10px; background: linear-gradient(180deg, #2a3a5a, #1e293b); color: #f1f5f9; font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 4px 12px rgba(0,0,0,.25); transition: border-color .2s ease, box-shadow .2s ease, transform .06s ease; }
+.tv-dd-btn::after { content: ''; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid #94a3b8; border-bottom: 1.5px solid #94a3b8; transform: translateY(-70%) rotate(45deg); }
+.tv-dd-btn:hover { border-color: rgba(129,140,248,.6); }
+.tv-dd-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(99,102,241,.3); }
+.tv-dd-btn:active { transform: translateY(1px) scale(.98); }
+.tv-dd-btn:disabled { opacity: .5; cursor: default; }
+.tv-dd-list { position: fixed; z-index: 2147483647; padding: 4px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; box-shadow: 0 14px 30px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+.tv-dd-list[hidden] { display: none; }
+.tv-dd-item { padding: 8px 10px; border-radius: 7px; color: #cbd5e1; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s ease; }
+.tv-dd-item:hover { background: #273449; color: #f1f5f9; }
+.tv-dd-item.is-sel { background: rgba(99,102,241,.22); color: #c7d2fe; }
+.color-field .tv-dd { flex: 1; min-width: 0; }
+
+/* Kazanma olasılığı: tam ve mini görünümde sonuç kartının içinde */
+.win-row { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+.win-row b { color: #34d399; font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; }
+.win-bar { height: 6px; border-radius: 6px; background: #0f172a; overflow: hidden; margin-top: 5px; }
+.win-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #6366f1, #34d399); transition: width .4s ease; }
+body.mini-mode .win-row { font-size: 10.5px; }
+body.mini-mode .win-bar { height: 4px; }
+
+/* Mikro çubukta küçük kazanma rozeti */
+.micro-win {
+  display: none; align-items: center; height: 26px; padding: 0 8px; margin-right: auto;
+  border-radius: 999px; background: rgba(52,211,153,.14); border: 1px solid rgba(52,211,153,.45);
+  color: #6ee7b7; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+body.micro-mode .micro-win:not([hidden]) { display: inline-flex; }
+
+/* Sabit kazanma kutusu: analiz sırasında da görünür kalır */
+.win-status { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(99,102,241,.3); background: linear-gradient(180deg, #232f4a, #1b2540); }
+.win-status .win-row b { font-size: 13px; }
+body.micro-mode .win-status { display: none; }
+
+/* Sabitle düğmesi: başlık satırında, diğer düğmelerle aynı hizada */
+.pin-toggle {
+  flex-shrink: 0; width: 30px; height: 30px; padding: 0; border-radius: 8px;
+  border: 1px solid #334155; background: #1e293b; color: #64748b; cursor: pointer;
+  display: inline-grid; place-items: center;
+  transition: background .2s ease, color .2s ease, border-color .2s ease, transform .06s ease;
+}
+.pin-toggle svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.pin-toggle:hover { color: #e2e8f0; border-color: #475569; }
+.pin-toggle:active { transform: scale(.92); }
+.pin-toggle.is-pinned { color: #a5b4fc; border-color: rgba(99,102,241,.55); background: rgba(99,102,241,.18); }
+.pin-toggle.is-pinned svg { fill: currentColor; fill-opacity: .25; }
+body.micro-mode .pin-toggle { height: 32px; }
