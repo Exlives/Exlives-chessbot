@@ -1,9 +1,8 @@
 # Exlives chessbot
 
-Satranç tahtasını ve Rekor Oyun'daki Okey ıstakasını okuyup Chrome/Edge üzerinde öneri gösteren bir tarayıcı uzantısı.
+Satranç tahtasını okuyup Chrome/Edge üzerinde hamle önerisi gösteren bir tarayıcı uzantısı.
 
 - **Satranç:** Chess.com, Lichess ve World Chess. Tahtayı okur, Stockfish 19 ile en iyi hamleyi bulur, isteğe bağlı olarak hamleyi oynar.
-- **Okey (101):** Rekor Oyun'daki Okey sayfasında alttaki ıstakayı okur ve atman için bir taş önerir.
 
 > **Önemli:** Uzantı yardımcı bir araçtır. Resmi turnuvalarda veya dereceli oyunlarda kullanmadan önce ilgili platformun kurallarını kontrol et.
 
@@ -16,7 +15,6 @@ Satranç tahtasını ve Rekor Oyun'daki Okey ıstakasını okuyup Chrome/Edge ü
 - [Pencere modları](#pencere-modları)
 - [Satranç özellikleri](#satranç-özellikleri)
 - [Analiz seviyeleri](#analiz-seviyeleri)
-- [Okey özellikleri](#okey-özellikleri)
 - [İzinler](#izinler)
 - [Sorun giderme](#sorun-giderme)
 - [Bilinen sınırlamalar](#bilinen-sınırlamalar)
@@ -47,7 +45,7 @@ Dosyalarda değişiklik yaptıktan sonra:
 
 1. `chrome://extensions` sayfasında uzantı kartındaki **Yenile** simgesine bas.
 2. Açık uzantı penceresini kapat ve uzantı simgesine tekrar tıklayarak aç.
-3. Satranç veya Okey sekmesini F5 ile yenile.
+3. Satranç sekmesini F5 ile yenile.
 
 > Yenilemeden sonra eski pencere hâlâ açıksa eski dosyalarla çalışmaya devam eder. Pencereyi mutlaka kapatıp yeniden aç.
 
@@ -62,13 +60,6 @@ Dosyalarda değişiklik yaptıktan sonra:
 3. Pencerede **Senin taşlarının rengi** seçeneğini belirle. Kendi taşların beyazsa "Beyaz taşlarım", siyahsa "Siyah taşlarım" seç.
 4. **Şimdi analiz et** düğmesine bas ya da **Ekran izleme** açıksa tahta değiştikçe otomatik analiz başlar.
 5. Sonuç kartında hamle, açıklama ve kazanma olasılığı görünür.
-
-### Okey
-
-1. Rekor Oyun'da Okey oyununu aç.
-2. Okey sekmesindeyken uzantı simgesine tıkla. Okey yardımcısı açılır.
-3. Oyun başladıktan sonra **Istakayı oku ve analiz et** düğmesine bas.
-4. Okunan taşlar ve atman önerilen taş görünür. Taşı oyunda kendin atarsın.
 
 ---
 
@@ -154,20 +145,6 @@ Derinlik seçici her analizin süresini belirler:
 
 ---
 
-## Okey özellikleri
-
-Okey yardımcısı Rekor Oyun'un Okey sayfasında çalışır.
-
-- **Istaka okuma:** Yalnızca alttaki kendi ıstakanı okur. Rakiplerin kapalı taşlarına bakmaz.
-- **Atma önerisi:** Seri ve set bağlantılarına göre hangi taşın atılacağını önerir. Elden çıkarılması en uygun taşı gerekçesiyle gösterir.
-- **Sahte okey:** Sahte okey (R) ayrı işaretlenir.
-
-Taşı oyunda kendin atarsın. Uzantı oyuna otomatik hamle göndermez.
-
-> Bu ilk sürüm 101 Okey için temel seri ve set bağlantılarını kullanır. 101 açma puanını ve masaya işlemeyi henüz değerlendirmez.
-
----
-
 ## İzinler
 
 Uzantı yalnızca gerekli izinleri ister:
@@ -175,13 +152,13 @@ Uzantı yalnızca gerekli izinleri ister:
 | İzin | Neden |
 |---|---|
 | `activeTab` | Uzantı simgesine tıklandığında aktif sekmeyi okumak |
-| `scripting` | Satranç ve Okey sayfasına okuyucu yüklemek, hamleleri sayfada uygulamak |
+| `scripting` | Satranç sayfasına hamleleri sayfada uygulamak için betik yüklemek |
 | `windows` | Uzantı penceresini açmak, konumunu ve modunu yönetmek |
 | `system.display` | Pencerenin ekran dışına taşmadan açılmasını sağlamak |
 | `tabs` | Oyun sekmesini bulmak ve bağlantıyı kurmak |
 | `storage` | Pencere konumunu, modunu ve tercihleri kaydetmek |
 
-Uzantı yalnızca şu sitelerde içerik betiği çalıştırır: `chess.com`, `lichess.org`, `worldchess.com` ve `rekoroyun.com` (Okey sayfası). Oyun dışındaki sayfalara erişmez.
+Uzantı yalnızca şu sitelerde içerik betiği çalıştırır: `chess.com`, `lichess.org` ve `worldchess.com`. Başka sayfalara erişmez.
 
 Hamle gönderimi `chrome.debugger` yerine sayfa içi olaylarla yapılır. Bu yüzden Chrome'un "hata ayıklama" uyarısı çıkmaz.
 
@@ -191,9 +168,6 @@ Hamle gönderimi `chrome.debugger` yerine sayfa içi olaylarla yapılır. Bu yü
 
 **Pencere açılmıyor veya "desteklenen bir satranç sitesi değil" yazıyor**
 Satranç sekmesine geçip uzantı simgesine tekrar tıkla. Adres `chess.com`, `lichess.org` veya `worldchess.com` ile başlamalı.
-
-**Okey ıstakası okunamıyor**
-Oyun başladıktan sonra, taşlar ekranda görünürken tekrar dene. Sayfa yenilendiyse Okey sekmesini F5 ile yenile.
 
 **Analiz hatası: "Stockfish worker hatası"**
 Uzantıyı `chrome://extensions` sayfasından yenile, pencereyi kapatıp yeniden aç. Hata sürerse tarayıcı konsolunu (sağ tık → İncele → Konsol) açıp kırmızı hata satırlarını not al.
@@ -211,7 +185,6 @@ Sitenin tahta etkileşimini engellediği olabilir. Hamleyi kendin oyna. Oto oyun
 - **Hamle oynatma garanti değildir.** Sanal fare olayları bazı sitelerde kabul edilmeyebilir.
 - **Motor dosyası büyüktür.** Tam Stockfish dosyası yaklaşık 95 MB olduğu için uzantının boyutunu artırır.
 - **Özel konumlar.** Geçerken alma (en passant) ve daha önce kaybedilmiş rok hakları görüntüden güvenilir biçimde anlaşılamadığı için bu durumlarda öneri yanlış olabilir. Standart başlangıç konumunda rok ve kale hakları doğru kabul edilir.
-- **Okey kapsamı.** Yalnızca alttaki ıstaka okunur ve 101 Okey için temel bağlantılar değerlendirilir.
 - **Kullanım koşulları.** Uzantı canlı platformlarda kullanım kurallarına ve sitenin çalışma koşullarına tabidir.
 
 ---
